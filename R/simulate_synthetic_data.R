@@ -33,9 +33,22 @@
 #'                               phiX = .2, phiDelta = .2, rhoX = .2, 
 #'                               rhoDelta = .2)
 
-simulate_synthetic_data <- function(nT, nx, ny, x1mean, x2mean, xsd, sigmaX, 
-                                    sigmaDelta, sigmaEpsilon, phiX, phiDelta, 
-                                    rhoX, rhoDelta, seed = 1234) {
+simulate_synthetic_data <- function(
+    nT, 
+    nx, 
+    ny, 
+    x1mean, 
+    x2mean, 
+    xsd, 
+    sigmaX,
+    sigmaDelta, 
+    sigmaEpsilon, 
+    phiX, 
+    phiDelta, 
+    rhoX, 
+    rhoDelta, 
+    seed = 1234
+  ) {
   
   # Set seed
   set.seed(seed)

@@ -1,6 +1,6 @@
 #' Simulate data from an ESN model
 #'
-#' Function for simulating data from an ESN model.
+#' Function for simulating data from a (single layer) ESN model.
 #'
 #' @param x Matrix of training data inputs with T rows (number of times) and 
 #'        P columns (number of input variables) - Note: rows must be ordered 
@@ -89,15 +89,29 @@
 #'     nh = esn$params_tuning$nh,
 #'     V = esn$param_est$V,
 #'     sigma2 = esn$param_est$sigma2,
-#'     W = esn$param_est$W,
-#'     U = esn$param_est$U,
+#'     W = esn$param_est$U_and_W$W,
+#'     U = esn$param_est$U_and_W$U,
 #'     nu = esn$params_tuning$nu,
 #'     add_quad = esn$add_quad
 #'   )
 
-sim_esn <- function(x, t, tau, m, tau_emb, nh, V, sigma2, W, U, nu,
-                    add_quad, internal_scaling = "none", 
-                    y_mean = NULL, y_sd = NULL) {
+sim_esn <- function(
+    x, 
+    t, 
+    tau, 
+    m, 
+    tau_emb, 
+    nh, 
+    V, 
+    sigma2, 
+    W, 
+    U, 
+    nu,
+    add_quad, 
+    internal_scaling = "none", 
+    y_mean = NULL,
+    y_sd = NULL
+  ) {
   
   # Prepare inputs to model
   data_obj <- 
@@ -123,9 +137,9 @@ sim_esn <- function(x, t, tau, m, tau_emb, nh, V, sigma2, W, U, nu,
   # Create the h matrix (set starting values at 0)
   h_start = rep(0, nh)
   h_obj <-
-    create_h(
+    compute_h(
       U_and_W = U_and_W,
-      data_obj = data_obj,
+      x_tilde = t(data_obj$design_matrix),
       add_quad = add_quad,
       nh = nh,
       h_start = h_start

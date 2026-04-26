@@ -3,21 +3,21 @@
 #' This function prepares the h matrices to use in the ridge regression.
 #'
 #' @param U_and_W Output from create_U_and_W
-#' @param data_obj Output from create_embedded_data
+#' @param x_tilde Input matrix (with rows as predictor vars and cols as times)
 #' @param add_quad Indicates whether to add a quadratic term to the linear ridge
 #'        regression
 #' @param nh Number of hidden units
 #' @param h_start Values to use for initializing h (vector of length nh)
 #'
-#' @export create_h
+#' @export compute_h
 
-create_h <- function (U_and_W, data_obj, add_quad, nh, h_start) {
+compute_h <- function(U_and_W, x_tilde, add_quad, nh, h_start) {
   
   # Multiply U by all (in sample) embedding vectors
-  U_prod_mat = U_and_W$U %*% t(data_obj$design_matrix)
+  U_prod_mat = U_and_W$U %*% x_tilde
   
   # Determine the number of time periods (aka no. embedding vectors)
-  n_time_periods = data_obj$n_emb_vecs
+  n_time_periods = dim(x_tilde)[2]
   
   # Set up the H matrix structure (based on whether to include quadratic term)  
   if (add_quad) {

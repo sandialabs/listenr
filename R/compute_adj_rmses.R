@@ -8,7 +8,8 @@
 #' @param var_group Vectors of integers indicating the numbers of columns
 #'        that should be included in the permuting/zeroing process
 #' @param rep Used only for keeping track of reps associated with 
-#'        `compute_fi`.
+#'        `compute_stfi`.
+#' @param retrain Number associated with the retraining (0 if no retraining).
 #' @param type Feature importance type to be computed ('pfi' or 'zfi')
 #' @param y_obs Matrix of y values as computed internally in compute_zfi
 #' @param model Model output from fit_esn function
@@ -27,6 +28,7 @@
 #'        for comparison in the computation of PFI. (Default is FALSE.)
 #' @param return_adj_preds Indicates whether the permuted/zeroed predictions are
 #'        returned in addition to PFI/ZFI values. Default is FALSE.
+#' @param seed Random seed (NULL by default.)
 #' 
 #' @importFrom magrittr %>%
 #' 
@@ -35,9 +37,38 @@
 #' @importFrom dplyr .data everything select
 #' @importFrom stringr str_remove
 
-compute_adj_rmses <- function(index_adj, var_group, rep, type, y_obs, model, 
-                              blockSize, y_spatial, phi, weights, scale_y, 
-                              return_adj_preds) {
+# rmse_adj_cases_list = as.list(rmse_adj_cases)
+# index_adj = rmse_adj_cases_list$index_adj[1]
+# var_group = rmse_adj_cases_list$var_group[[1]]
+# rep = rmse_adj_cases_list$rep[1]
+# retrain = rmse_adj_cases_list$retrain[1]
+# type = type
+# y_obs = y_obs
+# model = model
+# blockSize = blockSize
+# y_spatial = y_spatial 
+# phi = phi
+# weights = weights
+# scale_y = scale_y
+# return_adj_preds = return_adj_preds
+# seed = seed
+
+compute_adj_rmses <- function(
+    index_adj, 
+    var_group, 
+    rep, 
+    retrain, 
+    type, 
+    y_obs,
+    model, 
+    blockSize,
+    y_spatial, 
+    phi,
+    weights,
+    scale_y, 
+    return_adj_preds,
+    seed
+  ) {
   
   # Determine number of ESN models in ensemble
   n_esn = length(model)
@@ -63,61 +94,166 @@ compute_adj_rmses <- function(index_adj, var_group, rep, type, y_obs, model,
     stop("'type' specified incorrectly. Must be 'zfi' or 'pfi'.")
   }
   
-  # Prepare data for ESN with adjusted times
-  data_obj_adj <-
-    create_data_obj_ood(
-      model = model[[1]], 
-      x_ood = x_adj, 
-      t_ood = model[[1]]$data_input$t
-    )
+  # Determine forecast index in all y values associated
+  y_index_pred = index_adj + model[[1]]$params_tuning$tau
   
-  # Obtain adjusted predictions
-  preds_temp <- list()
-  for(i in 1:n_esn){
+  # Determine forecast index in y values used for training
+  y_train_times_index = 
+    y_index_pred - 
+    model[[1]]$params_tuning$tau - 
+    (model[[1]]$params_tuning$m * 
+       model[[1]]$params_tuning$tau_emb)
+  
+  # If computing ZFI with retraining, train ESN with zeroed time(s)
+  if (retrain > 0) {
     
-    # Compute h matrix with adjusted values
-    h_obj_adj <-
-      create_h(
-        U_and_W = model[[i]]$param_est,
-        data_obj = data_obj_adj,
-        add_quad = model[[i]]$add_quad,
-        nh = model[[i]]$params_tuning$nh,
-        h_start = rep(0, model[[i]]$params_tuning$nh)
+    # Retraining model(s) with adjusted inputs
+    model_adj <-
+      fit_Eesn(
+        x = x_adj,
+        y = model[[1]]$data_input$y,
+        t = model[[1]]$data_input$t,
+        tau = model[[1]]$params_tuning$tau,
+        m = model[[1]]$params_tuning$m,
+        tau_emb = model[[1]]$params_tuning$tau_emb,
+        nh = model[[1]]$params_tuning$nh,
+        h_start = model[[1]]$h$h_start,
+        U_width = model[[1]]$params_tuning$U_width,
+        W_width = model[[1]]$params_tuning$W_width,
+        U_pi = model[[1]]$params_tuning$U_pi,
+        W_pi = model[[1]]$params_tuning$W_pi,
+        nu = model[[1]]$params_tuning$nu,
+        reg_par = model[[1]]$params_tuning$reg_par,
+        add_quad = model[[1]]$add_quad,
+        internal_scaling = model[[1]]$internal_scaling, 
+        seed = seed,
+        n_ensembles = n_esn
       )
     
-    # Fill in model with adjusted values
-    model_adj = model[[i]]
-    model_adj$data_train$x_train = data_obj_adj$x_ood
-    model_adj$data_train$x_train_scaled = data_obj_adj$x_ood_scaled
-    model_adj$data_train$x_oos = data_obj_adj$x_ood_oos
-    model_adj$data_train$emb_vecs = data_obj_adj$emb_vecs
-    model_adj$data_train$design_matrix = data_obj_adj$design_matrix
-    model_adj$h = h_obj_adj
+    preds_all_adj_temp <- lapply(
+      1:length(model), 
+      function(x) predict_esn(model = model_adj[[x]], phi = phi)$preds_ins
+    )
+    preds_all_adj = Reduce("+", preds_all_adj_temp) / length(preds_all_adj_temp)
     
-    # Specify t_forecast and associated index
-    y_index_pred = index_adj + model[[i]]$params_tuning$tau
+    # Extract correct prediction based on adjusted inputs
+    preds_adj = preds_all_adj[y_train_times_index,]
     
-    # Determine index in h based on forecast time
-    y_train_times_index = 
-      y_index_pred - 
-      model[[i]]$params_tuning$tau - 
-      (model[[i]]$params_tuning$m * model[[i]]$params_tuning$tau_emb)
+  } else {
     
-    # Compute predictions
-    preds_temp[[i]] = t(model_adj$param_est$V %*% model_adj$h$h[,y_train_times_index])
+    # Prepare data for ESN with adjusted times
+    data_obj_adj <-
+      create_data_obj_ood(
+        model = model[[1]], 
+        x_ood = x_adj, 
+        t_ood = model[[1]]$data_input$t
+      )
     
+    # Obtain adjusted predictions
+    preds_temp <- list()
+    for(i in 1:n_esn){
+      
+      # Compute h matrix with adjusted values
+      if (model[[i]]$n_layers == 1) {
+        
+        # Compute h
+        h_obj_adj <-
+          compute_h(
+            U_and_W = model[[i]]$param_est$U_and_W,
+            x_tilde = t(data_obj_adj$design_matrix),
+            add_quad = model[[i]]$add_quad,
+            nh = model[[i]]$params_tuning$nh,
+            h_start = rep(0, model[[i]]$params_tuning$nh)
+          )
+        
+      } else {
+        
+        # Create a list to store h objects and dimension reduction coefs
+        hs = vector("list", length = model[[i]]$n_layers)
+        h_tildes = vector("list", length = model[[i]]$n_layers)
+        hs_for_regr = vector("list", length = model[[i]]$n_layers)
+        h_phis = vector("list", length = model[[i]]$n_layers - 1)
+        
+        # Create the h matrix for layer L (set starting values at 0)
+        nh_L = model[[i]]$params_tuning$nh[model[[i]]$n_layers]
+        hs[[model[[i]]$n_layers]] <-
+          compute_h(
+            U_and_W = model[[i]]$param_est$U_and_W[[model[[i]]$n_layers]],
+            x_tilde = t(data_obj_adj$design_matrix),
+            add_quad = FALSE,
+            nh = nh_L,
+            h_start = rep(0, nh_L)
+          )
+        
+        # Compute h's and htilde's for layers less than L
+        for (l in (model[[i]]$n_layers-1):1) {
+          
+          # Determine the number of hidden units to incorporate in the next layer
+          nh_l = model[[i]]$params_tuning$nh[l]
+          
+          # Perform SVD dimension reduction on previous layer matrix of hidden units
+          # to get h tilde
+          E = svd(t(hs[[l+1]]$h))
+          h_phis[[l]] = E$v[,1:nh_l]
+          h_tildes[[l+1]] = t(t(hs[[l+1]]$h) %*% h_phis[[l]])
+          
+          # Apply activation function to h_tildes (>1) to be used in the ridge 
+          # regression later
+          hs_for_regr[[l+1]] = tanh(h_tildes[[l+1]])
+          
+          # Compute h object for current layer
+          hs[[l]] <- 
+            compute_h(
+              U_and_W = model[[i]]$param_est$U_and_W[[l]],
+              x_tilde = h_tildes[[l+1]],
+              nh = nh_l,
+              h_start = rep(0, nh_l),
+              add_quad = FALSE
+            )
+          
+        }
+        
+        # Add h1 to the h objects
+        hs_for_regr[[1]] = hs[[1]]$h
+        
+        # Join hs
+        h_obj_adj = list()
+        h_obj_adj$h <-
+          hs_for_regr |> 
+          purrr::map(.f = function(x) t(x)) |>
+          purrr::reduce(cbind) |> 
+          t()
+        #h_obj$h_start = h_start
+        h_obj_adj$h_end = purrr::map(.x = hs, .f = "h_end")
+        h_obj_adj$phis = h_phis
+        
+      }
+      
+      # Fill in model with adjusted values
+      model_adj = model[[i]]
+      model_adj$data_train$x_train = data_obj_adj$x_ood
+      model_adj$data_train$x_train_scaled = data_obj_adj$x_ood_scaled
+      model_adj$data_train$x_oos = data_obj_adj$x_ood_oos
+      model_adj$data_train$emb_vecs = data_obj_adj$emb_vecs
+      model_adj$data_train$design_matrix = data_obj_adj$design_matrix
+      model_adj$h = h_obj_adj
+      
+      # Compute predictions
+      preds_temp[[i]] = t(model_adj$param_est$V %*% model_adj$h$h[,y_train_times_index])
+      
+    }
+    
+    # Compute ensemble predictions
+    preds_adj = Reduce("+", preds_temp) / length(preds_temp)
+      
   }
-  preds_adj <- Reduce("+", preds_temp) / length(preds_temp)
   
   # Remove scaling (if previously applied)
   if (model[[1]]$internal_scaling == "joint") {
-    y_train_mean = model_adj$data_train$y_train_mean
-    y_train_sd = model_adj$data_train$y_train_sd 
+    y_train_mean = model[[1]]$data_train$y_train_mean
+    y_train_sd = model[[1]]$data_train$y_train_sd 
     preds_adj = (preds_adj * y_train_sd) + y_train_mean
   }
-  
-  # Add times to predictions
-  rownames(preds_adj) = model_adj$data_train$y_train_times[y_train_times_index]
   
   # Convert back to spatial scale is requested
   if (!is.null(phi)) {
@@ -127,18 +263,25 @@ compute_adj_rmses <- function(index_adj, var_group, rep, type, y_obs, model,
   # Scale predictions if requested
   if (scale_y) preds_adj = scale(preds_adj)
   
-  # Make sure y_obs is a matrix
-  if(!is.matrix(y_obs)){
-    y_obs = matrix(y_obs,ncol=1)
+  # Remove time of interest for FI from observed values
+  y_obs_fi = y_obs[y_train_times_index,]
+  
+  # Make sure subset values are in a matrix
+  if (!is.null(y_spatial)) {
+    ncol_obs = ncol(y_spatial)
+  } else {
+    ncol_obs = ncol(model[[1]]$data_input$y)
   }
+  y_obs_fi = matrix(y_obs_fi, ncol = ncol_obs)
+  preds_adj = matrix(preds_adj, ncol = ncol_obs)
   
   # Compute RMSEs with adjusted data
   if (is.null(weights)) {
-    rmses_adj = sqrt(rowMeans((y_obs[y_train_times_index,] - preds_adj)^2))  
+    rmses_adj = sqrt(rowMeans((y_obs_fi - preds_adj)^2))  
   } else {
     rmses_adj = 
       sqrt(
-        rowSums(weights * (y_obs[y_train_times_index,] - preds_adj)^2) / 
+        rowSums(weights * (y_obs_fi - preds_adj)^2) / 
           sum(weights)
       )
   }
@@ -149,6 +292,7 @@ compute_adj_rmses <- function(index_adj, var_group, rep, type, y_obs, model,
       t_adj = model[[1]]$data_train$x_train_times[index_adj], 
       vars_adj = paste(var_group, collapse = ","),
       rep = rep, 
+      retrain = retrain,
       rmses_adj = rmses_adj
     )
   if (return_adj_preds) {

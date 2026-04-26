@@ -1,29 +1,57 @@
 listenr
 ================
 
-- [Data Steps](#data-steps)
-  - [EDA](#eda)
-  - [ESN Matrices](#esn-matrices)
-  - [EOFs](#eofs)
-- [Model](#model)
-  - [Training](#training)
-- [Forecasts](#forecasts)
-  - [Input Data](#input-data)
-  - [New Data](#new-data)
-  - [Spatial Scale](#spatial-scale)
-  - [Join with Data](#join-with-data)
-  - [Visualizations](#visualizations)
-- [Feature Importance](#feature-importance)
-  - [PFI](#pfi)
-  - [ZFI](#zfi)
+- [Welcome!](#welcome)
+- [Example](#example)
+  - [Data Steps](#data-steps)
+    - [EDA](#eda)
+    - [ESN Matrices](#esn-matrices)
+    - [EOFs](#eofs)
+  - [Model](#model)
+    - [Training](#training)
+  - [Forecasts](#forecasts)
+    - [Input Data](#input-data)
+    - [New Data](#new-data)
+    - [Spatial Scale](#spatial-scale)
+    - [Join with Data](#join-with-data)
+    - [Visualizations](#visualizations)
+  - [Feature Importance](#feature-importance)
+    - [stPFI](#stpfi)
+    - [stZFI](#stzfi)
 
-Below is an example using `listenr` to fit an echo-state network (ESN)
-model to the MERRA-2 data included in the package (`merra2`). The model
-is trained to forecast stratospheric temperatures given lagged
-stratospheric temperatures and lagged AOD values. The training data is
-monthly data from 1986 to 1993. The testing data is monthly data in 1994
-and 1995. PFI and ZFI are applied to identify important times for
-forecasting.
+# Welcome!
+
+The `listenr` R package contains code for fitting echo-state networks
+(ESN), variations of ESNs (listed below), and computing feature
+importance with the ESN models.
+
+ESN variations available:
+
+- Single-layer ESN
+- Deep ESN (2 or more layers)
+- Ensemble ESNs (with 1 or more layers)
+
+The deep ESN and ensemble ESNs are based on the methodology described in
+[Deep echo state networks with uncertainty quantification for
+spatio-temporal
+forecasting](https://onlinelibrary.wiley.com/doi/full/10.1002/env.2553)
+by Patrick McDermott and Christopher Wikle.
+
+The feature importance methodology included with the package
+(spatio-temporal feature importance) is described in [Characterizing
+climate pathways using feature importance on echo state
+networks](https://onlinelibrary.wiley.com/doi/10.1002/sam.11706) by
+Katherine Goode, Daniel Ries, and Kellie McClernon.
+
+# Example
+
+Below is an example using `listenr` to fit an ESN model to the MERRA-2
+data included in the package (`merra2`). The model is trained to
+forecast stratospheric temperatures given lagged stratospheric
+temperatures and lagged AOD values. The training data is monthly data
+from 1986 to 1993. The testing data is monthly data in 1994 and 1995.
+PFI, stPFI, and stZFI are applied to identify important features and
+times for forecasting.
 
 Load R packages:
 
@@ -163,6 +191,29 @@ esn <-
     tau = 1,
     m = 5,
     tau_emb = 1,
+    nh = 50,
+    add_quad = TRUE, 
+    internal_scaling = "joint",
+    seed = 20220915
+  )
+```
+
+The rest of the notebook continues with the single layer ESN fit above,
+but as an example, here is code for training an ESN with two layers. If
+tuning parameters are not specified for each layer, the same value will
+be use for each layer (e.g., this model will have 50 hidden units for
+both layers):
+
+``` r
+esn_deep <-
+  fit_esn(
+    x = x,
+    y = y,
+    t = as.character(t),
+    tau = 1,
+    m = 5,
+    tau_emb = 1,
+    n_layers = 2,
     nh = 50,
     add_quad = TRUE, 
     internal_scaling = "joint",
@@ -360,7 +411,7 @@ Attach observed values to predictions:
 
 ``` r
 spatial_preds_plus_obs <-
-  left_join(spatial_preds_all, merra2) %>%
+  left_join(spatial_preds_all, merra2, by = join_by(date, lon, lat)) %>%
   select(
     pred_type,
     pred_data,
@@ -423,21 +474,21 @@ Plot forecasted stratospheric temperature versus observed stratospheric
 temperature separated by training (in-sample) and testing (out-of-sample
 and new) data (dashed red line is a 1:1 line):
 
-![](README_files/figure-gfm/unnamed-chunk-22-1.png)<!-- -->
+![](README_files/figure-gfm/unnamed-chunk-23-1.png)<!-- -->
 
 RMSEs plotted for each date (color indicates training/testing data):
 
-![](README_files/figure-gfm/unnamed-chunk-23-1.png)<!-- -->
+![](README_files/figure-gfm/unnamed-chunk-24-1.png)<!-- -->
 
 ## Feature Importance
 
-### PFI
+### stPFI
 
-Compute PFI separately for AOD and stratospheric temperature:
+Compute stPFI separately for AOD and stratospheric temperature:
 
 ``` r
-pfi <-
-  compute_fi(
+stpfi <-
+  compute_stfi(
     model = esn,
     type = "pfi",
     nreps = 10,
@@ -446,11 +497,11 @@ pfi <-
   )
 ```
 
-Clean up PFI results:
+Clean up stPFI results:
 
 ``` r
-pfi_clean <-
-  pfi %>%
+stpfi_clean <-
+  stpfi %>%
   mutate(
     t_adj = as_date(t_adj),
     t_forecasted = as_date(t_forecasted)
@@ -458,18 +509,18 @@ pfi_clean <-
   mutate(vars_adj = ifelse(vars_adj == "1,2,3,4,5,6,7,8,9,10", "aod", "temp_strat"))
 ```
 
-PFI values associated with a given date on the one month ahead forecast
-(separated by AOD and temperature):
+stPFI values associated with a given date on the one month ahead
+forecast (separated by AOD and temperature):
 
-![](README_files/figure-gfm/unnamed-chunk-26-1.png)<!-- -->
+![](README_files/figure-gfm/unnamed-chunk-27-1.png)<!-- -->
 
-### ZFI
+### stZFI
 
-Compute ZFI separately for AOD and stratospheric temperature:
+Compute stZFI separately for AOD and stratospheric temperature:
 
 ``` r
-zfi <-
-  compute_fi(
+stzfi <-
+  compute_stfi(
     model = esn,
     type = "zfi",
     var_groups = list(1:10, 11:20),
@@ -477,11 +528,11 @@ zfi <-
   )
 ```
 
-Clean up ZFI results:
+Clean up stZFI results:
 
 ``` r
-zfi_clean <-
-  zfi %>%
+stzfi_clean <-
+  stzfi %>%
   mutate(
     t_adj = as_date(t_adj),
     t_forecasted = as_date(t_forecasted)
@@ -489,7 +540,7 @@ zfi_clean <-
   mutate(vars_adj = ifelse(vars_adj == "1,2,3,4,5,6,7,8,9,10", "aod", "temp_strat"))
 ```
 
-ZFI values associated with a given date on the one month ahead forecast
-(separated by AOD and temperature):
+stZFI values associated with a given date on the one month ahead
+forecast (separated by AOD and temperature):
 
-![](README_files/figure-gfm/unnamed-chunk-29-1.png)<!-- -->
+![](README_files/figure-gfm/unnamed-chunk-30-1.png)<!-- -->

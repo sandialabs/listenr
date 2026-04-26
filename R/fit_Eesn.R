@@ -13,6 +13,9 @@
 #' @param m Embedding vector length
 #' @param tau_emb Embedding lag
 #' @param nh Number of hidden units
+#' @param n_layers Number of hidden layers to include in the model. Set to a 
+#'        single layer by default.
+#' @param n_ensembles Number of ensembles
 #' @param h_start Values to use for initializing h (vector of length nh)
 #'        (If NULL, will be set to a vector of 0s)
 #' @param U_width Uniform distribution sampling range for U ("width" parameter)
@@ -34,7 +37,6 @@
 #'        and used to center and scale the values in the x/y matrix) and "none"
 #'        (no internal scaling is applied). Default is "joint".
 #' @param seed Random seed
-#' @param n_ensembles Number of ensembles
 #' @param cores Number of cores for parallelization (generally only needed
 #'        for large or deep ESNs)
 #'
@@ -46,7 +48,7 @@
 #'
 #' @examples 
 #' # Create data
-#' x = matrix(c(rnorm(12,10,1), rnorm(12,0,1)), ncol = 2, byrow = FALSE)
+#' x = matrix(c(rnorm(24,10,1), rnorm(24,0,1)), ncol = 2, byrow = FALSE)
 #' y = matrix(x[,1], ncol = 1)
 #' 
 #' # Assign column names to data
@@ -54,12 +56,12 @@
 #' colnames(y) = "X1"
 #' 
 #' # Create a vector of times
-#' t = c("Jan", "Feb", "Mar", "Apr", "May", "Jun",
-#'       "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-#' t = paste0(t, "2021")
+#' t = rep(c("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+#'           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 2)
+#' t = paste0(t, rep(c("2021", "2022"), each = 12))
 #' 
 #' # Fit an ESN model to training data
-#' esn <- 
+#' eesn_single <- 
 #'   fit_Eesn(
 #'     x = x, 
 #'     y = y, 
@@ -68,15 +70,72 @@
 #'     m = 1, 
 #'     tau_emb = 1, 
 #'     nh = 50, 
-#'     seed = 102034985,
+#'     seed = 10203,
 #'     n_ensembles = 10,
 #'     cores = 1
 #'   )
+#'   
+#' # Fit an ESN model with more than one layer
+#' eesn_deep <- 
+#'   fit_Eesn(
+#'     x = x, 
+#'     y = y, 
+#'     t = t, 
+#'     tau = 2, 
+#'     m = 1, 
+#'     tau_emb = 1, 
+#'     n_layers = 3,
+#'     nh = c(7,8,10), 
+#'     seed = 13,
+#'     n_ensembles = 5,
+#'     cores = 1
+#'   )
 
-fit_Eesn <- function(x, y, t, tau, m, tau_emb, nh, h_start = NULL, 
-                     U_width = .10, W_width = .10, U_pi = .10, W_pi = .10, 
-                     nu = .35, reg_par = .01, add_quad = TRUE, 
-                     internal_scaling = "joint", seed, n_ensembles, cores = 1) {
+# x = x
+# y = y
+# t = t
+# tau = 2
+# m = 1
+# tau_emb = 1
+# #nh = 50
+# nh = c(7,8,10)
+# seed = 10203
+# n_ensembles = 10
+# cores = 1
+# n_layers = 3
+# n_ensembles = 10
+# h_start = NULL
+# U_width = .10
+# W_width = .10
+# U_pi = .10
+# W_pi = .10
+# nu = .35
+# reg_par = .01
+# add_quad = FALSE
+# internal_scaling = "joint"
+
+fit_Eesn <- function(
+    x, 
+    y, 
+    t, 
+    tau, 
+    m, 
+    tau_emb, 
+    nh, 
+    n_ensembles,
+    n_layers = 1,
+    h_start = NULL, 
+    U_width = .10, 
+    W_width = .10,
+    U_pi = .10, 
+    W_pi = .10,
+    nu = .35, 
+    reg_par = .01, 
+    add_quad = TRUE,
+    internal_scaling = "joint", 
+    seed,
+    cores = 1
+  ) {
   
   # Defining 'i' to get R check note of "no visible binding for 
   # global variable ‘i’" to go away
@@ -95,6 +154,7 @@ fit_Eesn <- function(x, y, t, tau, m, tau_emb, nh, h_start = NULL,
           m = m,
           tau_emb = tau_emb,
           nh = nh,
+          n_layers = n_layers,
           h_start = h_start,
           U_width = U_width,
           W_width = W_width,
@@ -121,6 +181,7 @@ fit_Eesn <- function(x, y, t, tau, m, tau_emb, nh, h_start = NULL,
           m = m,
           tau_emb = tau_emb,
           nh = nh,
+          n_layers = n_layers,
           h_start = h_start,
           U_width = U_width,
           W_width = W_width,

@@ -66,7 +66,7 @@ scaling.}
 for scaling.}
 }
 \description{
-Function for simulating data from an ESN model.
+Function for simulating data from a (single layer) ESN model.
 }
 \examples{
 # Extract data times
@@ -123,8 +123,8 @@ prep_mat_sim <- function(var_name) {
     nh = esn$params_tuning$nh,
     V = esn$param_est$V,
     sigma2 = esn$param_est$sigma2,
-    W = esn$param_est$W,
-    U = esn$param_est$U,
+    W = esn$param_est$U_and_W$W,
+    U = esn$param_est$U_and_W$U,
     nu = esn$params_tuning$nu,
     add_quad = esn$add_quad
   )

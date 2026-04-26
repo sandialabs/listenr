@@ -8,6 +8,7 @@ compute_adj_rmses(
   index_adj,
   var_group,
   rep,
+  retrain,
   type,
   y_obs,
   model,
@@ -16,7 +17,8 @@ compute_adj_rmses(
   phi,
   weights,
   scale_y,
-  return_adj_preds
+  return_adj_preds,
+  seed
 )
 }
 \arguments{
@@ -27,7 +29,9 @@ set to 0}
 that should be included in the permuting/zeroing process}
 
 \item{rep}{Used only for keeping track of reps associated with 
-`compute_fi`.}
+`compute_stfi`.}
+
+\item{retrain}{Number associated with the retraining (0 if no retraining).}
 
 \item{type}{Feature importance type to be computed ('pfi' or 'zfi')}
 
@@ -55,6 +59,8 @@ for comparison in the computation of PFI. (Default is FALSE.)}
 
 \item{return_adj_preds}{Indicates whether the permuted/zeroed predictions are
 returned in addition to PFI/ZFI values. Default is FALSE.}
+
+\item{seed}{Random seed (NULL by default.)}
 }
 \description{
 Sets the variables values for the specified time to 0 and obtains ESN

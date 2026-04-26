@@ -4,12 +4,12 @@
 \alias{compute_U_and_W}
 \title{Create U and W matrices}
 \usage{
-compute_U_and_W(data_obj, nh, U_width, W_width, U_pi, W_pi, nu)
+compute_U_and_W(nh, U_ncols, U_width, W_width, U_pi, W_pi, nu)
 }
 \arguments{
-\item{data_obj}{Output from create_embedded_data}
-
 \item{nh}{Number of hidden units}
+
+\item{U_ncols}{Length of input vector}
 
 \item{U_width}{Uniform distribution sampling range for U ("width" parameter)}
 

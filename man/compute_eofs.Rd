@@ -25,7 +25,7 @@ training data EOFs.
 }
 \examples{
 # Create training data
-x = matrix(c(rnorm(12,10,1), rnorm(12,0,1)), ncol = 2, byrow = FALSE)
+x = matrix(c(rnorm(12,10,1), rnorm(12,5,1), rnorm(12,0,1)), ncol = 3, byrow = FALSE)
 y = matrix(c(rnorm(12,5,3), rnorm(12,5,3)), ncol = 2, byrow = FALSE)
 
 # Create a vector of times
@@ -34,7 +34,7 @@ t = c("Jan", "Feb", "Mar", "Apr", "May", "Jun",
 t = paste0(t, "2021")
 
 # Create test data
-x_new = matrix(c(rnorm(5,10,1), rnorm(5,0,1)), ncol = 2, byrow = FALSE)
+x_new = matrix(c(rnorm(5,10,1), rnorm(5,5,1), rnorm(5,0,1)), ncol = 3, byrow = FALSE)
 t_new = c("Jan", "Feb", "Mar", "Apr", "May")
 t_new = paste0(t_new, "2022")
 

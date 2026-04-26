@@ -7,7 +7,7 @@
 fit_ridge_reg(h_obj, add_quad, reg_par, nh, data_obj, internal_scaling)
 }
 \arguments{
-\item{h_obj}{Object output from `create_h`}
+\item{h_obj}{Object output from `compute_h`}
 
 \item{add_quad}{Indicates whether to add a quadratic term to the linear ridge
 regression}

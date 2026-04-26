@@ -2,7 +2,7 @@
 #'
 #' This function returns the matrix of ridge regression parameters, V. 
 #' 
-#' @param h_obj Object output from `create_h`
+#' @param h_obj Object output from `compute_h`
 #' @param add_quad Indicates whether to add a quadratic term to the linear ridge
 #'        regression
 #' @param reg_par Output ridge regression parameter
@@ -17,8 +17,14 @@
 #' 
 #' @export fit_ridge_reg
 
-fit_ridge_reg <- function(h_obj, add_quad, reg_par, nh, data_obj,
-                          internal_scaling) {
+fit_ridge_reg <- function(
+    h_obj,
+    add_quad, 
+    reg_par, 
+    nh, 
+    data_obj,
+    internal_scaling
+  ) {
   
   # Set up matrix to use for ridge regression
   if (add_quad) {

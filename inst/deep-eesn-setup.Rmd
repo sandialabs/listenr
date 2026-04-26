@@ -1,0 +1,75 @@
+---
+title: "Desciption of How the Deep EESN is Fit"
+subtitle: "Based on Desciption in McDermott and Wikle (2019)"
+author: "Katherine Goode"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Inputs/Outputs
+
+For $t=1,...,T$, start with:
+
+- $\boldsymbol{\alpha}_t$ as the output vector at time $t$ and
+- $\tilde{\mathbf{x}}_t$ as the input vector at time $t$.
+
+In McDermott and Wikle (2019), $\boldsymbol{\alpha}_t$ contains output values after dimension reduction from the spatial scale (i.e., $\mathbf{Z}_t=\mathbf{\Phi}\boldsymbol{\alpha}_t$).
+
+# Steps
+
+Let $n_{res}$ be the number of ensemble members. For $j=1,...,n_{res}$:
+
+1. Simulate $\mathbf{W}_\ell$ and $\mathbf{U}_\ell$ for $\ell=1,...,L$ hidden layers. For layer $\ell$:
+  $$\mathbf{W}_\ell=\left[w^{(\ell)}_{k_\ell,q_\ell}\right]_{k_\ell,q_\ell} \ \ \ \mbox{ and } \ \ \ \mathbf{U}_\ell=\left[u^{(\ell)}_{k_\ell,q_\ell}\right]_{k_\ell,q_\ell}$$
+  are $n_{h,\ell}\times n_{h,\ell}$ and $n_{h,\ell}\times n_{\tilde{h},\ell+1}$ matrices, respectively. Except, when $\ell=L$, $\mathbf{U}_\ell$ is an $n_{h,L}\times n_{\tilde{x}}$ matrix. The elements of $\mathbf{W}_\ell$ and $\mathbf{U}_\ell$ are generated as
+  $$w^{(\ell)}_{k_\ell,q_\ell}=\gamma^{w_\ell}_{k_\ell,q_\ell}\mbox{Unif}\left(-a_{w_\ell},a_{w_\ell}\right)+\left(1-\gamma^{w_\ell}_{k_\ell,q_\ell}\right)\delta_0$$
+  and
+  $$u^{(\ell)}_{k_\ell,q_\ell}=\gamma^{u_\ell}_{k_\ell,q_\ell}\mbox{Unif}\left(-a_{u_\ell},a_{u_\ell}\right)+\left(1-\gamma^{u,\ell}_{k_\ell,q_\ell}\right)\delta_0$$
+  for $\gamma^{w_\ell}_{k_\ell,q_\ell}\sim \mbox{Bern}(\pi_{w,\ell})$, $\gamma^{u_\ell}_{k_\ell,q_\ell}\sim \mbox{Bern}(\pi_{u,\ell})$, and $\delta_0$ is the Dirac function.
+  
+2. Calculate $\left\{\mathbf{h}_{t,L}:t=1,...,T\right\}$ using $\mathbf{W}_L$ and $\mathbf{U}_L$ as
+  $$\mathbf{h}_{t,L}=f\left(\frac{\nu_L}{\lambda_{W_L}}\mathbf{W}_L \mathbf{h}_{t-1,L}+\mathbf{U}_L\tilde{\mathbf{x}}_t\right),$$
+  where $f(\cdot)$ is a non-linear activation function (McDermott and Wikle (2019) do not specify what $f(\cdot)$ but this would make sense to me), $\lambda_{W_L}$ is the largest eigenvalue of the square matrix $\mathbf{W}_L$. That is, layer $L$ is calculated in the same way as the hidden layer in a single-layer ESN.
+  
+3. For $\ell=L-1$ to $1$:
+  
+    i) Calculate $\left\{\tilde{\mathbf{h}}_{t,\ell+1}:t=1,...,T\right\}$ where
+      $$\tilde{\mathbf{h}}_{t,\ell+1}\equiv \mathcal{Q}\left(\mathbf{h}_{t,\ell+1}\right)$$
+      is an $n_{\tilde{h},\ell+1}$-dimensional vector, and $\mathcal{Q}(\cdot)$ is a dimension reduction function (e.g., PCA). That is,
+      $$\mathcal{Q}:\mathbf{h}_{1:T,\ell+1}\rightarrow \tilde{\mathbf{h}}_{1:T,\ell+1}$$
+      for 
+      $$\tilde{\mathbf{h}}_{1:T,\ell+1}\equiv \mathcal{Q}\left(\mathbf{h}_{1:T,\ell+1}\right),$$
+      where $\tilde{\mathbf{h}}_{1:T,\ell+1}$ is a $T\times n_{\tilde{h},\ell+1}$ matrix such that 
+      $$n_{h,\ell+1}\ge n_{\tilde{h},\ell+1}.$$
+      
+    ii) Calculate $\left\{\mathbf{h}_{t,\ell}:t=1,...,T\right\}$ using $\mathbf{W}_\ell$ and $\mathbf{U}_\ell$ as
+      $$\mathbf{h}_{t,\ell}=f\left(\frac{\nu_\ell}{\lambda_{W_\ell}}\mathbf{W}_\ell \mathbf{h}_{t-1,\ell}+\mathbf{U}_\ell\tilde{\mathbf{h}}_{t,\ell+1}\right).$$
+
+4. Calculate $\mathbf{V}_1^{(j)},...,\mathbf{V}_L^{(j)}$ via ridge regression in the output stage:
+  $$\boldsymbol{\alpha}_t=\mathbf{V}_1^{(j)}\mathbf{h}_{t,1}+\sum_{\ell=2}^L\mathbf{V}_\ell^{(j)}g_h\left(\tilde{\mathbf{h}}_{t,\ell}\right)+\eta_t$$
+  where $g_h(\cdot)$ is included to place the dimension reduction variables on a similar scale as the $\mathbf{h}_{t,\ell}$ variables (i.e., the hidden variables that have not gone through the dimension reduction technique), $\eta_t\sim N(\mathbf{0}, \sigma^2_\eta\mathbf{I})$, and $\mathbf{V}_\ell^{'(j)}\mathbf{V}_\ell^{(j)}\le c_\nu$. There is a 1:1 relationship between $r_\nu$ (the ridge regression hyperparameter) and $c_\nu$. (I don't follow what is going on here with $c_\nu$ and $r_\nu$. McDermott and Wikle (2019) did not expand on this.)
+  
+5. Calculate $\hat{\boldsymbol{\alpha}}_t^{(j)}$.
+
+6. Calculate the out-of-sample forecasts: 
+  $$\left\{\hat{\mathbf{Z}}_t^{(j)}=\mathbf{\Phi}\hat{\boldsymbol{\alpha}}_t^{(j)}: t=T+1,...,T+n_f\right\}.$$
+
+# Tuning Parameters
+
+The tuning parameters in this model are:
+
+$$\left\{\nu_1,...,\nu_L,n_{h,1},n_{\tilde{h},2},...,n_{\tilde{h},L},r_v, a_{w,1},...,a_{w,L}, a_{u,1},...,a_{u,L},\pi_{w,1},...,\pi_{w,L},\pi_{u,1},...,\pi_{u,L}\right\}.$$
+
+McDermott and Wikle (2019) found it reasonable to fix
+
+$$\left\{a_{w,1},...,a_{w,L}, a_{u,1},...,a_{u,L},\pi_{w,1},...,\pi_{w,L},\pi_{u,1},...,\pi_{u,L}\right\}$$ 
+
+all to 0.1 and the number of hidden units for all the layers, except the first, to be the same (i.e., $\{n_{\tilde{h},2},...,n_{\tilde{h},L}\}$). The other tuning parameters,
+
+$$\left\{\nu_1,...,\nu_L,n_{h,1},r_v\right\},$$
+
+were selected via cross-validation using a genetic algorithm. In particular, they used the R package "GA" with "40 generations and a population of 20". They included the bounds for these tuning parameters in Appendix A (Table A1). 

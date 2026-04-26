@@ -106,12 +106,32 @@
 #'     seed = 1020349858
 #'   )
 
-hyperparameter_search <- function(x, y, t, x_test, t_test, phi, obs_train, 
-                                  obs_test, tau, m, tau_emb, nh, U_width, 
-                                  W_width, U_pi, W_pi, nu, reg_par, 
-                                  add_quad, internal_scaling = "joint", 
-                                  weights = NULL, seed, n_ensembles = 1, 
-                                  cores = 1) {
+hyperparameter_search <- function(
+    x,
+    y, 
+    t,
+    x_test, 
+    t_test, 
+    phi, 
+    obs_train,
+    obs_test, 
+    tau, 
+    m, 
+    tau_emb, 
+    nh, 
+    U_width,
+    W_width,
+    U_pi, 
+    W_pi, 
+    nu, 
+    reg_par, 
+    add_quad,
+    internal_scaling = "joint", 
+    weights = NULL, 
+    seed, 
+    n_ensembles = 1, 
+    cores = 1
+  ) {
   
   # Make sure input values are matrices
   if(!is.matrix(obs_train)){

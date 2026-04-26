@@ -12,6 +12,7 @@ fit_esn(
   m,
   tau_emb,
   nh,
+  n_layers = 1,
   h_start = NULL,
   U_width = 0.1,
   W_width = 0.1,
@@ -43,6 +44,9 @@ with the rows must match those in x}
 
 \item{nh}{Number of hidden units}
 
+\item{n_layers}{Number of hidden layers to include in the model. Set to a 
+single layer by default.}
+
 \item{h_start}{Values to use for initializing h (vector of length nh)
 (If NULL, will be set to a vector of 0s)}
 
@@ -63,7 +67,7 @@ with the rows must match those in x}
 \item{reg_par}{Output ridge regression parameter (Default is .01)}
 
 \item{add_quad}{Indicates whether to add a quadratic term to the linear ridge
-regression (Default is TRUE)}
+regression. Default is TRUE. Currently, only works when n_layers < 1.}
 
 \item{internal_scaling}{Specifies the type of standardization that should be 
 applied internally to x and y. This is common in ESN literature.
@@ -83,19 +87,21 @@ Function for training an ESN model.
 \details{
 Objects output from `fit_esn`:
 \itemize{
-  \item \code{data_input}: List containing the values of `x`, `y`, and `t` input to `fit_esn`
-  \item \code{data_train}: List containing data objects created for the training of the model (using `create_data_obj`) including the embedding vectors and design matrix
-  \item \code{params_tuning}: List of tuning parameter values input to `fit_esn`
-  \item \code{param_est}: List of ESN parameters computed during model training
-  \item \code{h}: List containing the matrix of h vectors (`h`), the values used to initiate the computation of h vectors (`h_start`), and the last h vector computed (`h_end`)
-  \item \code{add_quad}: Indicator for whether a quadratic term was included in the model
-  \item \code{internal_scaling}: Indicator for whether internal scaling was applied
-  \item \code{seed}: Seed used for model training
+  \item \code{data_input}: List containing the values of `x`, `y`, and `t` input to `fit_esn`.
+  \item \code{data_train}: List containing data objects created for the training of the model (using `create_data_obj`) including the embedding vectors and design matrix.
+  \item \code{params_tuning}: List of tuning parameter values input to `fit_esn`.
+  \item \code{param_est}: List of ESN parameters computed during model training.
+  \item \code{h}: List containing the matrix of h vectors (`h`), the values used to initiate the computation of h vectors (`h_start`), and the last h vector computed (`h_end`).
+  \item \code{h_full}: Only returned if n_layers > 1. Contains information used to generate `h`).
+  \item \code{phis}: Only returned if n_layers > 1. Contains phis used for dimension reduction when there are more than 1 hidden layers.
+  \item \code{add_quad}: Indicator for whether a quadratic term was included in the model.
+  \item \code{internal_scaling}: Indicator for whether internal scaling was applied.
+  \item \code{seed}: Seed used for model training.
 }
 }
 \examples{
 # Create data
-x = matrix(c(rnorm(12,10,1), rnorm(12,0,1)), ncol = 2, byrow = FALSE)
+x = matrix(c(rnorm(24,10,1), rnorm(24,0,1)), ncol = 2, byrow = FALSE)
 y = matrix(x[,1], ncol = 1)
 
 # Assign column names to data
@@ -103,12 +109,12 @@ colnames(x) = c("X1", "X2")
 colnames(y) = "X1"
 
 # Create a vector of times
-t = c("Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-t = paste0(t, "2021")
+t = rep(c("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 2)
+t = paste0(t, rep(c("2021", "2022"), each = 12))
 
 # Fit an ESN model to training data
-esn <- 
+esn_single <- 
   fit_esn(
     x = x, 
     y = y, 
@@ -117,6 +123,20 @@ esn <-
     m = 1, 
     tau_emb = 1, 
     nh = 50, 
-    seed = 1020349858
+    seed = 10203
+  )
+  
+# Fit an ESN model with more than one layer
+esn_deep <- 
+  fit_esn(
+    x = x, 
+    y = y, 
+    t = t, 
+    tau = 2, 
+    m = 1, 
+    tau_emb = 1, 
+    n_layers = 3,
+    nh = c(7,8,10), 
+    seed = 10203
   )
 }

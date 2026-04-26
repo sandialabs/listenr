@@ -120,11 +120,22 @@ create_data_obj_x <- function (x, t, tau, m, tau_emb, internal_scaling) {
   # Determine times associated with x training data
   x_train_times = t[x_train_index]
   
-  # Save out of sample x values (not used for training for forecasts)
-  x_oos = x[-x_train_index, ]
+  # Create out of sample values (if tau > 0)
+  if (tau > 0) {
+    
+    # Save out of sample x values (not used for training for forecasts)
+    x_oos = x[-x_train_index, ]
+    
+    # Determine times associated with sample x values
+    x_oos_times = t[-x_train_index]
   
-  # Determine times associated with sample x values
-  x_oos_times = t[-x_train_index]
+  } else{
+    
+    # Otherwise, set values to NULL
+    x_oos = NULL
+    x_oos_times = NULL
+    
+  }
   
   # If specified, scale x values (common in the ESN literature)
   if (internal_scaling == "joint") {
@@ -240,6 +251,11 @@ create_data_obj_y <- function (y, t, tau, m, tau_emb, internal_scaling) {
     y_train_scaled = (y_train - y_train_mean) / y_train_sd
   } else {
     y_train_scaled = NULL
+  }
+  
+  # Make sure y_train is a matrix
+  if (!is.matrix(y_train)){
+    y_train = matrix(y_train, ncol = dim(y)[2])
   }
   
   #### Output ####
@@ -359,11 +375,23 @@ create_data_obj_ood <- function (model, x_ood, t_ood) {
   # Determine x time indices based on specified forecast lag (tau)
   x_ood_index = 1:(n_input_times - model$params_tuning$tau)
   
-  # Extract observations from OOD data that occur after training data
-  x_ood_oos = x_ood[-x_ood_index, ]
-  
-  # Determine times associated with OOS OOD observations
-  x_ood_oos_times = t_ood[-x_ood_index]
+  # Extract observations from OOD data that occur after training 
+  # data (if tau>0)
+  if (model$params_tuning$tau > 0) {
+    
+    # Save out of sample x values (not used for training)
+    x_ood_oos = x_ood[-x_ood_index, ]
+    
+    # Determine times associated with OOS OOD observations
+    x_ood_oos_times = t_ood[-x_ood_index]
+    
+  } else{
+    
+    # Otherwise, set values to NULL
+    x_ood_oos = NULL
+    x_ood_oos_times = NULL
+    
+  }
   
   # Subset OOD data to only include times that match the training data
   x_ood = x_ood[x_ood_index, ]
@@ -504,7 +532,7 @@ create_data_obj_new <- function (model, x_new, t_new) {
       t_all[seq(x_new_index[i] - (m * tau_emb), x_new_index[i], by = tau_emb)]
   }
   
-  # Create an out of sample design matrix
+  # Create design matrix with new data
   design_matrix_new = matrix(1, length(x_new_index), (m + 1) * n_xvars + 1)
   design_matrix_new_times <-
     matrix("Intercept", length(x_new_index), (m + 1) * n_xvars + 1)

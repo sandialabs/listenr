@@ -35,11 +35,19 @@ Objects output from `predict_esn` when no new `x` values are input:
 \itemize{
   \item \code{preds_ins}: Predictions computed using "in-sample" data used to train the model
   \item \code{preds_oos}: Forecasts computed using x data input to `fit_esn` but not used to train the model (i.e., "out-of-sample" data)
-  \item \code{data_oos}: Data object created for the out-of-sample observations to obtain `preds_oos`
+  \item \code{data_oos}: Data object 
+  created for the out-of-sample observations to obtain `preds_oos`
   \item \code{h_oos}: h matrix object created for the out-of-sample observations to obtain `preds_oos`
 }
 
-Objects output from `predict_esn` when new `x` values are input:
+Objects output from `predict_esn` when `x_ood` values are input:
+\itemize{
+  \item \code{preds_ood}: Forecasts computed using `x_ood` data input to `predict_esn`
+  \item \code{data_ood}: Data object created for the OOD observations to obtain `preds_ood`
+  \item \code{h_ood}: h matrix object created for the new observations to obtain `preds_ood`
+}
+
+Objects output from `predict_esn` when `x_new` values are input:
 \itemize{
   \item \code{preds_new}: Forecasts computed using `x_new` data input to `predict_esn`
   \item \code{data_new}: Data object created for the new observations to obtain `preds_new`
@@ -47,8 +55,10 @@ Objects output from `predict_esn` when new `x` values are input:
 }
 }
 \examples{
+## DATA
+
 # Create data
-x = matrix(c(rnorm(12,10,1), rnorm(12,0,1)), ncol = 2, byrow = FALSE)
+x = matrix(c(rnorm(24,10,1), rnorm(24,0,1)), ncol = 2, byrow = FALSE)
 y = matrix(x[,1], ncol = 1)
 
 # Assign column names to data
@@ -56,12 +66,14 @@ colnames(x) = c("X1", "X2")
 colnames(y) = "X1"
 
 # Create a vector of times
-t = c("Jan", "Feb", "Mar", "Apr", "May", "Jun", 
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-t = paste0(t, "2021")
+t = rep(c("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 2)
+t = paste0(t, rep(c("2021", "2022"), each = 12))
+
+## SINGLE LAYER ESN
 
 # Fit an ESN model to training data
-esn <- 
+esn_single <- 
   fit_esn(
     x = x, 
     y = y, 
@@ -70,20 +82,46 @@ esn <-
     m = 1, 
     tau_emb = 1, 
     nh = 50, 
-    seed = 1020349858
-   )
+    seed = 10203
+  )
 
 # Get predictions on in-sample training data and forecasts on out-of-sample 
 # training data
-preds = predict_esn(model = esn)
+preds = predict_esn(model = esn_single)
 
 # Get forecasts on new data
 x_new = matrix(c(rnorm(5,10,1), rnorm(5,0,1)), ncol = 2, byrow = FALSE)
 t_new = c("Jan", "Feb", "Mar", "Apr", "May")
-t_new = paste0(t_new, "2022")
-forecasts = predict_esn(model = esn, x_new = x_new, t_new = t_new)
+t_new = paste0(t_new, "2023")
+forecasts = predict_esn(model = esn_single, x_new = x_new, t_new = t_new)
 
 # Get predictions on new (OOD) data
-x_ood = matrix(c(rcauchy(12, 7, 1), rcauchy(12, 2, 1)), ncol = 2, byrow = FALSE)
-new_pred = predict_esn(model = esn, x_ood = x_ood)
+x_ood = matrix(c(rcauchy(24, 7, 1), rcauchy(24, 2, 1)), ncol = 2, byrow = FALSE)
+new_preds = predict_esn(model = esn_single, x_ood = x_ood)
+
+## DEEP ESN
+
+# Fit an ESN model with more than one layer
+esn_deep <- 
+  fit_esn(
+    x = x, 
+    y = y, 
+    t = t, 
+    tau = 2, 
+    m = 1, 
+    tau_emb = 1, 
+    n_layers = 3,
+    nh = c(7,8,10), 
+    seed = 10203
+  )
+
+# Get predictions on in-sample training data and forecasts on out-of-sample 
+# training data
+preds_deep = predict_esn(model = esn_deep)
+
+# Get forecasts on new data
+forecasts_deep = predict_esn(model = esn_deep, x_new = x_new, t_new = t_new)
+
+# Get predictions on new (OOD) data
+new_preds_deep = predict_esn(model = esn_deep, x_ood = x_ood)
 }

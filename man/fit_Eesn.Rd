@@ -12,6 +12,8 @@ fit_Eesn(
   m,
   tau_emb,
   nh,
+  n_ensembles,
+  n_layers = 1,
   h_start = NULL,
   U_width = 0.1,
   W_width = 0.1,
@@ -22,7 +24,6 @@ fit_Eesn(
   add_quad = TRUE,
   internal_scaling = "joint",
   seed,
-  n_ensembles,
   cores = 1
 )
 }
@@ -44,6 +45,11 @@ with the rows must match those in x}
 \item{tau_emb}{Embedding lag}
 
 \item{nh}{Number of hidden units}
+
+\item{n_ensembles}{Number of ensembles}
+
+\item{n_layers}{Number of hidden layers to include in the model. Set to a 
+single layer by default.}
 
 \item{h_start}{Values to use for initializing h (vector of length nh)
 (If NULL, will be set to a vector of 0s)}
@@ -76,8 +82,6 @@ and used to center and scale the values in the x/y matrix) and "none"
 
 \item{seed}{Random seed}
 
-\item{n_ensembles}{Number of ensembles}
-
 \item{cores}{Number of cores for parallelization (generally only needed
 for large or deep ESNs)}
 }
@@ -86,7 +90,7 @@ Function for training an ensemble ESN model.
 }
 \examples{
 # Create data
-x = matrix(c(rnorm(12,10,1), rnorm(12,0,1)), ncol = 2, byrow = FALSE)
+x = matrix(c(rnorm(24,10,1), rnorm(24,0,1)), ncol = 2, byrow = FALSE)
 y = matrix(x[,1], ncol = 1)
 
 # Assign column names to data
@@ -94,12 +98,12 @@ colnames(x) = c("X1", "X2")
 colnames(y) = "X1"
 
 # Create a vector of times
-t = c("Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-t = paste0(t, "2021")
+t = rep(c("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 2)
+t = paste0(t, rep(c("2021", "2022"), each = 12))
 
 # Fit an ESN model to training data
-esn <- 
+eesn_single <- 
   fit_Eesn(
     x = x, 
     y = y, 
@@ -108,8 +112,24 @@ esn <-
     m = 1, 
     tau_emb = 1, 
     nh = 50, 
-    seed = 102034985,
+    seed = 10203,
     n_ensembles = 10,
+    cores = 1
+  )
+  
+# Fit an ESN model with more than one layer
+eesn_deep <- 
+  fit_Eesn(
+    x = x, 
+    y = y, 
+    t = t, 
+    tau = 2, 
+    m = 1, 
+    tau_emb = 1, 
+    n_layers = 3,
+    nh = c(7,8,10), 
+    seed = 13,
+    n_ensembles = 5,
     cores = 1
   )
 }
