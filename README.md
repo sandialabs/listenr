@@ -43,6 +43,12 @@ climate pathways using feature importance on echo state
 networks](https://onlinelibrary.wiley.com/doi/10.1002/sam.11706) by
 Katherine Goode, Daniel Ries, and Kellie McClernon.
 
+`listenr` can be installed from GitHub using the following code:
+
+``` r
+remotes::install_github("sandialabs/listenr")
+```
+
 # Example
 
 Below is an example using `listenr` to fit an ESN model to the MERRA-2
@@ -92,7 +98,7 @@ glimpse(merra2)
 Visualize AOD and stratospheric temperature (global means weighed by
 cos(lat)):
 
-![](README_files/figure-gfm/unnamed-chunk-3-1.png)<!-- -->
+![](README_files/figure-gfm/unnamed-chunk-4-1.png)<!-- -->
 
 ### ESN Matrices
 
@@ -474,11 +480,11 @@ Plot forecasted stratospheric temperature versus observed stratospheric
 temperature separated by training (in-sample) and testing (out-of-sample
 and new) data (dashed red line is a 1:1 line):
 
-![](README_files/figure-gfm/unnamed-chunk-23-1.png)<!-- -->
+![](README_files/figure-gfm/unnamed-chunk-24-1.png)<!-- -->
 
 RMSEs plotted for each date (color indicates training/testing data):
 
-![](README_files/figure-gfm/unnamed-chunk-24-1.png)<!-- -->
+![](README_files/figure-gfm/unnamed-chunk-25-1.png)<!-- -->
 
 ## Feature Importance
 
@@ -512,7 +518,7 @@ stpfi_clean <-
 stPFI values associated with a given date on the one month ahead
 forecast (separated by AOD and temperature):
 
-![](README_files/figure-gfm/unnamed-chunk-27-1.png)<!-- -->
+![](README_files/figure-gfm/unnamed-chunk-28-1.png)<!-- -->
 
 ### stZFI
 
@@ -543,4 +549,4 @@ stzfi_clean <-
 stZFI values associated with a given date on the one month ahead
 forecast (separated by AOD and temperature):
 
-![](README_files/figure-gfm/unnamed-chunk-30-1.png)<!-- -->
+![](README_files/figure-gfm/unnamed-chunk-31-1.png)<!-- -->

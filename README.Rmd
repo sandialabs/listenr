@@ -28,6 +28,13 @@ The deep ESN and ensemble ESNs are based on the methodology described in [Deep e
 
 The feature importance methodology included with the package (spatio-temporal feature importance) is described in [Characterizing climate pathways using feature importance on echo state networks](https://onlinelibrary.wiley.com/doi/10.1002/sam.11706) by Katherine Goode, Daniel Ries, and Kellie McClernon.
 
+`listenr` can be installed from GitHub using the following code:
+
+```{r}
+#| eval: false
+remotes::install_github("sandialabs/listenr")
+```
+
 # Example
 
 Below is an example using `listenr` to fit an ESN model to the MERRA-2 data included in the package (`merra2`). The model is trained to forecast stratospheric temperatures given lagged stratospheric temperatures and lagged AOD values. The training data is monthly data from 1986 to 1993. The testing data is monthly data in 1994 and 1995. PFI, stPFI, and stZFI are applied to identify important features and times for forecasting.
